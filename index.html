@@ -340,7 +340,47 @@ st.t.forEach(v=>parts[+(side(v)>=0)].t.push(v));
 let total=area(st.p);for(let r of parts){r.ratio=area(r.p)/total;if(r.ratio<.001)return;r.n=r.t.filter(v=>v[2]==(k=='R'?'c':'a')).length}
 let [u,v]=parts;if((k!='P'&&u.n!=v.n)?u.n>v.n:u.ratio>v.ratio)[u,v]=[v,u];return {keep:u,eat:v,ends};
 }
-function load(i){level=i;queue=levels[i][1];historyList=[];state={p:circle,t:levels[i][2].split(' ').map(s=>[...s.slice(1).split(',').map(Number),s[0]])};fresh()}
+// One visit lasts until the player changes puzzles. No analytics ID or local queue.
+
+const stats = (() => {
+  const enabled = location.origin === 'https://cn-risingstars.github.io' && !startTrial;
+  const endpoint = 'https://xlgnwhypmabafmoxmfuf.supabase.co/functions/v1/puzzle-analytics';
+  let puzzle = 0, solved = false, elapsed = 0, since = null, paused = true;
+  function send(event, seconds = 0) {
+    if (!enabled) return;
+    fetch(endpoint, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      credentials:'omit', referrerPolicy:'no-referrer', keepalive:true,
+      body:JSON.stringify({puzzle,event,seconds})
+    }).then(r => { if (!r.ok) console.warn('Puzzle stats HTTP',r.status) })
+      .catch(() => {}); // Never interrupt the game or retry a possibly counted event.
+  }
+  function stop(){
+    if (since !== null) elapsed += performance.now() - since;
+    since = null;
+  }
+  function sync(){
+    if (paused || document.hidden || solved) return stop();
+    if (!puzzle) { puzzle=level+1; send('start') }
+    if (since === null) since=performance.now();
+  }
+  document.addEventListener('visibilitychange',sync);
+  return {
+    sync, pause(){ paused=true; stop() },
+    resume(){ paused=false; sync() },
+    leave(){
+      if (puzzle && !solved) send('skip');
+      stop(); elapsed=0; puzzle=0; solved=false;
+    },
+    action(event){ if (puzzle && !solved) send(event) },
+    win(){
+      if (!puzzle || solved) return;
+      stop(); solved=true;
+      send('solve',Math.min(86400,Math.round(elapsed/1000)));
+    }
+  };
+})();
+function load(i,restart=false){if(!restart)stats.leave();level=i;queue=levels[i][1];historyList=[];state={p:circle,t:levels[i][2].split(' ').map(s=>[...s.slice(1).split(',').map(Number),s[0]])};fresh();if(!restart)stats.sync()}
 function complete(){return !archive&&levels.every(row=>bests[row[4]]>=row[3])}
 let offerEnding=false;
 function fresh(){drag=preview=null;busy=false;$('levels').disabled=false;$('levels').value=level;let k=current(),done=!k,n=points(state.t);
@@ -348,6 +388,7 @@ const recordKey=levels[level][4];
 const previouslyComplete=complete();
 if(done){bests[recordKey]=Math.max(bests[recordKey]??-Infinity,n);try{localStorage.sliceBest=JSON.stringify(bests)}catch{}}
 let won=done&&n>=goals[level],reply=won?chooseReaction():null;
+if(won)stats.win();
 document.querySelector('article').classList.toggle('win',won);
 $('face').innerHTML=won?[0,1,2,3].map(i=>reactionFace(reply.speaker,i,reply.happy,reply.mood)).join(''):done?'':face(k);$('face').hidden=done&&!won;
 $('turn').textContent=won?'Goal reached!':done?'Dinner is over':'Cut '+(historyList.length+1)+' of '+queue.length+' · next guest';
@@ -385,10 +426,10 @@ canvas.onpointerdown=e=>{if(!current()||busy||drag||e.button)return;canvas.setPo
 canvas.onpointermove=e=>{if(drag?.id!==e.pointerId)return;let b=pos(e);preview=Math.hypot(...b.map((v,i)=>v-drag.a[i]))>9?cut(state,drag.a,b,current()):null;
 $('tip').textContent=preview?'Points left: '+points(preview.keep.t)+' · Release to cut · Esc to cancel':'Extend your line through the cake';draw()};
 canvas.onpointerup=e=>{if(drag?.id!==e.pointerId)return;canvas.onpointermove(e);drag=null;if(!preview)return fresh();busy=true;for(let id of ['levels','undo','reset'])$(id).disabled=true;
-ping(310);$('tip').textContent=guest[current()][0]+' takes a slice!';let start=performance.now();function frame(now){let t=Math.min(1,(now-start)/410);draw(t);if(t<1)return requestAnimationFrame(frame);historyList.push(state);state=preview.keep;$('reset').disabled=false;fresh();ping(current()?440:660);if(!current())setTimeout(()=>ping(880),130)}requestAnimationFrame(frame)};
+ping(310);$('tip').textContent=guest[current()][0]+' takes a slice!';let start=performance.now();function frame(now){let t=Math.min(1,(now-start)/410);draw(t);if(t<1)return requestAnimationFrame(frame);stats.action('cut');historyList.push(state);state=preview.keep;$('reset').disabled=false;fresh();ping(current()?440:660);if(!current())setTimeout(()=>ping(880),130)}requestAnimationFrame(frame)};
 canvas.onpointercancel=()=>{if(drag)fresh()};onkeydown=e=>{if(e.key=='Escape'&&drag)fresh()};
 $('levels').innerHTML=levels.map(([n],i)=>'<option value="'+i+'">'+(i+1)+'. '+n+'</option>').join('');
-$('levels').onchange=e=>{if(e.target.value==='ending'){e.target.value=level;openEnding()}else load(+e.target.value)};$('reset').onclick=()=>load(level);$('undo').onclick=()=>{state=historyList.pop();fresh()};$('next').onclick=()=>offerEnding?openEnding():load((level+1)%levels.length);$('sound').onclick=()=>{$('sound').textContent=(muted=!muted)?'×':'♫'};
+$('levels').onchange=e=>{if(e.target.value==='ending'){e.target.value=level;openEnding()}else load(+e.target.value)};$('reset').onclick=()=>{stats.action('restart');load(level,true)};$('undo').onclick=()=>{stats.action('undo');state=historyList.pop();fresh()};$('next').onclick=()=>offerEnding?openEnding():load((level+1)%levels.length);$('sound').onclick=()=>{$('sound').textContent=(muted=!muted)?'×':'♫'};
 const requested=Number(query.get('level'));
 load(startTrial==='a'?10:archive?(startTrial==='b'?10:11):Number.isInteger(requested)&&requested>=1&&requested<=levels.length?requested-1:0)
 const story=$('story'),chapter=$('chapter'),seenKey='lastSlice.intro.v5';
@@ -546,7 +587,7 @@ function openEnding(){
  if(!complete()||story.open||busy||drag)return;
  story.setAttribute('aria-label','The Last Slice — After dinner');
  $('skip').textContent='Skip ending';
- story.showModal();showPage(5);$('advance').focus()
+ stats.pause();story.showModal();showPage(5);$('advance').focus()
 }
 
 function supper(i){
@@ -633,7 +674,7 @@ function changeLine(i){
 }
 function openStory(replay){
  if(drag||busy||story.open)return;
- replaying=replay;story.showModal();showPage(0);$('advance').focus({preventScroll:true})
+ replaying=replay;stats.pause();story.showModal();showPage(0);$('advance').focus({preventScroll:true})
 }
 function exitStory(finish=false){
  if(story.classList.contains("leaving"))return;
@@ -674,5 +715,13 @@ story.onkeydown=e=>{
 window.addEventListener('resize',arrange);
 let seen=false;
 try{seen=localStorage.getItem(seenKey)==='1'}catch{}
-if(!seen)openStory(false);
+
+story.addEventListener('close',()=>{if(!story.open)stats.resume()});
+if(!seen)openStory(false);else stats.resume();
+if(location.origin==='https://cn-risingstars.github.io' && !startTrial){
+  const note=document.createElement('small');
+  note.style.cssText='max-width:94vw;text-align:center;padding:8px 0 14px;font:500 12px system-ui';
+  note.textContent='To improve puzzle difficulty, this game sends puzzle starts, cuts, undos, restarts, skips, solves and solve times to Supabase. No player ID is sent.';
+  document.body.append(note);
+}
 </script></html>
