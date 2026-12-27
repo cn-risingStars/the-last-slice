@@ -534,7 +534,6 @@ let offerEnding=false,speechTimer;
 // One diner per guest, including repeat turns. Place cards show the entire order.
 function diner(k,now,reply){
  const color={P:'#ff9baf',R:'#fffdf4',M:'#ae6340'}[k],paw=k==='M'?'#ffdbad':color;
- const cloth={P:'#d54b58',R:'#478d77',M:'#eea53d'}[k];
  const head=portrait(k,k==='P'?'proud':k==='M'?'smug':'')
  .replace(/<ellipse cx="(50|100)" cy="69" rx="5" ry="7"\/>/g,(_,x)=>{
    let dx=-2;
@@ -550,7 +549,6 @@ function diner(k,now,reply){
  return '<svg class="guestArt" preserveAspectRatio="xMidYMax meet" aria-hidden="true" viewBox="-101 -6 202 174" stroke="#482938" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">'+
  '<ellipse cy="155" rx="79" ry="9" fill="#32644926" stroke="none"/>'+
  '<path d="M-58 146Q-55 78 0 78T58 146Q0 162 -58 146Z" fill="'+color+'"/>'+
- '<path d="M-43 110L0 155 43 110Z" fill="'+cloth+'"/><path d="M-31 114L0 145 31 114" stroke="#fffbea" stroke-dasharray="3 5" stroke-width="2.4"/>'+
  '<g class="head" transform="translate(-75 0)">'+expression+'</g>'+arms+
  '</svg>'
 }
