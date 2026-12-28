@@ -318,7 +318,7 @@ main{max-width:1190px}
 <header>
 <h1>The Last Slice</h1>
 <select id=levels aria-label="Choose a puzzle"></select>
-<nav><button id=guide aria-label="How to play" title="How to play">?</button><button id=sound aria-label="Toggle sound" title="Toggle sound">♫</button></nav>
+<nav><button id=ranks hidden title="First solve leaderboard" aria-label="First solve leaderboard"><svg viewBox="0 0 36 36" aria-hidden="true" stroke="#482938" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="none" d="M10 8H3Q2 18 13 18M26 8H33Q34 18 23 18"/><path fill="#f3a83c" d="M16 20L15 27L10 28L9 32H27L26 28L21 27L20 20Z"/><path fill="#ffda59" d="M8 5Q17 4 28 5Q28 22 18 23Q8 22 8 5Z"/><path d="M12 9Q12 14 14 15" stroke="#fffbea" fill="none"/><path d="M15 27H21"/></svg></button><button id=guide aria-label="How to play" title="How to play">?</button><button id=sound aria-label="Toggle sound" title="Toggle sound">♫</button></nav>
 </header>
 <section id=table>
 <div class="order"><i id=orderLabel>Eating order</i><div id=course role="img"></div></div>
@@ -330,9 +330,9 @@ main{max-width:1190px}
 <div class="board"><div class="cake-stage"><canvas width=1200 height=1200 aria-label="Drag a line across the cake to cut"></canvas><div id="connection" hidden><p>Couldn’t start the leaderboard clock.</p><p>Practice makes this puzzle unranked in this browser.</p><button id="retryRank">Retry</button><button id="practice">Play for fun</button></div></div></div>
 <aside>
 <div id=meter><div><span id=scorelabel>Points left on the cake</span><strong id=score></strong></div><div><span>Your goal</span><strong id=goal></strong></div></div>
-<div class=legend><i>Topping values</i><div id=keys></div></div>
+<button hidden id=rankResult title="View leaderboard"><svg viewBox="0 0 36 36" aria-hidden="true" stroke="#482938" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="none" d="M10 8H3Q2 18 13 18M26 8H33Q34 18 23 18"/><path fill="#f3a83c" d="M16 20L15 27L10 28L9 32H27L26 28L21 27L20 20Z"/><path fill="#ffda59" d="M8 5Q17 4 28 5Q28 22 18 23Q8 22 8 5Z"/><path d="M12 9Q12 14 14 15" stroke="#fffbea" fill="none"/><path d="M15 27H21"/></svg><span id=rankText></span></button><div class=legend><i>Topping values</i><div id=keys></div></div>
 <span id=best></span>
-<button hidden id=ranks>First solve leaderboard</button></aside>
+</aside>
 <footer><button hidden id=skipCount>Skip count →</button><button id=undo>↶ Undo</button><button id=reset>↻ Restart</button><button hidden id=next>Next cake →</button></footer></section>
 </main>
 <dialog id="story" aria-label="Dinner is served — How to play">
@@ -342,25 +342,60 @@ main{max-width:1190px}
 <style>#connection{position:absolute;background:var(--cream);border:2px solid var(--ink);border-radius:16px;padding:16px;text-align:center;max-width:95%;z-index:2}
 #connection button{font-size:12px;padding:6px 10px;margin:6px 2px}
 #connection p{font-size:13px;margin:4px}
-#ranks{font-size:13px;padding:5px 13px;background:#fff8df;justify-self:center;max-width:100%;margin-bottom:4px}
-#ranks:before{content:'🏆  '}
-
 .cake-stage{position:relative}
 .waiting canvas{visibility:hidden}.waiting:after{content:'Setting the table…';position:absolute}
-#leaders{width:min(430px,94vw);max-height:90svh;overflow:auto;background:var(--cream);border:3px solid var(--ink);border-radius:24px;color:var(--ink);padding:20px;box-shadow:0 6px var(--ink)}
-#leaders::backdrop{background:#33232e88}
-#leaders h2{color:var(--pink);font:italic bold 29px Georgia;margin:0}
-#leaders p{font-size:13px;line-height:1.45;margin:10px 0}
-#leaders select{width:100%;max-width:none;margin:8px 0}
-#leaders button{font-size:13px;padding:7px 12px}
-#leaders input{font:inherit;border:2px solid var(--line);border-radius:12px;padding:8px;min-width:0;width:100%;color:inherit}
-#leaders form{display:flex;gap:6px;margin:6px 0 10px}
-#leaders form button{background:var(--green);color:white;white-space:nowrap}
-#leaders table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-#leaders td,#leaders th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
-#leaders td:last-child,#leaders th:last-child{text-align:right;white-space:nowrap}
-#leaders .mine{background:#d9eedc;color:#164e3d}
-#rankMsg{color:var(--pink)}
+#ranks{padding:0;display:grid;place-items:center}
+#ranks[hidden],#rankResult[hidden]{display:none}
+#ranks svg{width:63%;height:68%}
+nav{gap:0}
+#rankResult{display:flex;align-items:center;justify-content:center;gap:6px;color:#226149;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px auto 0;padding:2px 6px;border:0;background:transparent;box-shadow:none}
+#rankResult:hover,#editNick:hover{text-decoration:underline}
+#rankResult svg{width:20px;height:20px}
+#table:not(.finished) #rankResult:not(.practice),#table.counting #rankResult{display:none}
+#meter:has(#rankResult:not([hidden]))~.legend{margin-top:0}
+
+.rankDialog{margin:auto;width:min(454px,94vw);max-width:96vw;max-height:91dvh;padding:22px;border:3px solid var(--ink);border-radius:26px;background:var(--cream);color:var(--ink);box-shadow:0 6px var(--ink),0 19px 55px #47253238;overflow:auto}
+.rankDialog::backdrop{background:#33232e78}
+.rankDialog h2{text-align:center;color:var(--pink);font:italic 900 clamp(22px,6.35vw,31px)/1.12 Georgia;letter-spacing:-.04em;margin:3px 16px 18px}
+.rankDialog .exit{position:absolute;top:10px;right:9px;width:33px;height:33px;background:transparent;border:none;box-shadow:none;font:700 25px/1 system-ui;padding:0}
+.rankDialog .exit:hover{background:#f7e5d6}
+#rankLevel{width:100%;max-width:none;font:bold 18px Georgia;padding:9px 36px 9px 16px;text-align:center;background-color:#fff1d6;margin:0 0 15px}
+#scores{overflow:auto;max-height:min(53dvh,445px);overscroll-behavior:contain}
+#leaders table{width:100%;border-spacing:0;font:650 15px system-ui;table-layout:fixed;font-variant-numeric:tabular-nums}
+#leaders th{white-space:nowrap;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#885460;position:sticky;top:0;background:var(--cream);z-index:1}
+#leaders td,#leaders th{padding:7px 5px;text-align:left;border-bottom:1px solid #ead8c2;overflow-wrap:anywhere}
+#leaders :is(td,th):first-child{width:49px;text-align:center}
+#leaders :is(td,th):last-child{width:92px;text-align:right;padding-right:10px;white-space:nowrap}
+#leaders td{height:48px}
+#leaders td>svg{width:30px;margin:auto}
+#leaders .mine td{background:#d7efdf;color:#16573f;border:0;position:sticky;bottom:0}
+#leaders .mine td:first-child{border-radius:12px 0 0 12px}
+#leaders .mine td:last-child{border-radius:0 12px 12px 0}
+#editNick{display:inline;padding:0;text-align:left;overflow-wrap:anywhere;box-shadow:none;border:0;background:none;color:inherit;border-radius:4px}
+#editNick svg{display:inline-block;width:17px;vertical-align:middle;margin-left:5px}
+#rankStatus{font:italic bold 17px Georgia;text-align:center;margin:10px auto 18px}
+#rankStatus:empty,#rankMsg:empty{display:none}
+#nickname{text-align:center;width:min(408px,94vw)}
+#nickname h2{margin:12px 0 18px;font-size:clamp(22px,6.1vw,27px)}
+#nickname label{display:block;color:#825260;font-size:12px;text-align:left;margin-bottom:5px}
+#nickForm>div{display:flex;gap:9px}
+#nick{font:700 17px system-ui;border:2px solid #69434b;border-radius:14px;color:var(--ink);padding:10px;width:100%;min-width:0;background:white}
+#rollName{padding:7px 10px;background:#ffe8b5;border-radius:14px}
+#rollName svg{width:26px}
+#saveName{margin-top:18px;background:var(--pink);color:white;min-width:150px}
+#rankMsg{font-size:13px;color:var(--pink);margin:10px 0 0}
+@media(max-width:520px){
+ .rankDialog{padding:18px 12px}
+ #leaders table{font-size:13px}
+ #leaders :is(td,th):first-child{width:47px}
+ #leaders :is(td,th):last-child{width:78px;padding-right:6px}
+ #leaders th{font-size:10px}
+ #leaders td>svg{width:26px}
+ #rankResult{font-size:12px}
+ header h1{font-size:5.25vw}
+ header #levels{margin:0 4px;padding-left:4px;font-size:12px}
+ nav button{width:32px;height:32px}
+}
 #score{transform-origin:center;font-variant-numeric:tabular-nums}
 #tallyFX{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:99}
 #tallyFX b{position:absolute;top:0;left:0;padding:4px 10px;border:2px solid #fffbee;border-radius:20px;box-shadow:0 3px 6px #502f353b;color:white;font:900 clamp(15px,2vw,20px)/1.15 system-ui;will-change:transform}
@@ -368,25 +403,24 @@ main{max-width:1190px}
 #meter{position:relative}
 #skipCount{display:block;font-size:12px;padding:4px 10px;margin:4px 0}
 #skipCount[hidden]{display:none}
-@media(max-width:760px){#ranks{font-size:11px;padding:3px 8px}}
 </style>
-<dialog id="leaders" aria-labelledby="rankTitle">
-<div class="row"><h2 id="rankTitle">First solves</h2><button id="closeRank">Done</button></div>
-<p id="rankIntro">Fastest first solve on each cake. Time keeps running while you’re away. Replays keep your original time.</p>
-<label for="nick" id="nickLabel">Public nickname</label>
-<form id="nickForm"><input maxlength="20" id="nick" autocomplete="off" placeholder="Keep automatic name"><button>Save</button></form>
-<p id="rankMsg" role="status"></p>
+<dialog id="leaders" class="rankDialog" aria-labelledby="rankTitle">
+<button class="exit" id="closeRank" aria-label="Close leaderboard">×</button>
+<h2 id="rankTitle">Fastest First Solves</h2>
 <select id="rankLevel" aria-label="Leaderboard puzzle"></select>
-<p id="personal"></p>
-<table><thead><tr><th>Rank</th><th>Player</th><th>First solve</th></tr></thead><tbody id="rankRows"></tbody></table>
-<p>Top 50 · Equal times share a rank. Your player ID lives in this browser. Clearing site data loses access to your name and times.</p>
+<div id="rankStatus" role="status"></div>
+<div id="scores"><table><thead><tr><th>Rank</th><th>Player</th><th>Time</th></tr></thead><tbody id="rankRows"></tbody></table></div>
 </dialog>
-
+<dialog id="nickname" class="rankDialog" aria-labelledby="nickTitle">
+<button class="exit" id="closeNick" aria-label="Close nickname editor">×</button>
+<h2 id="nickTitle">What should we call you?</h2>
+<form id="nickForm">
+<label for="nick">Public nickname</label>
+<div><input maxlength="20" id="nick" autocomplete="off" spellcheck="false"><button type="button" id="rollName" aria-label="Generate another nickname" title="Another nickname"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(-12 16 16)" fill="#482938"><rect x="3" y="3" width="26" height="26" rx="6" fill="#fffbee" stroke="#482938" stroke-width="2.5"/><circle cx="10" cy="10" r="2.4"/><circle cx="22" cy="10" r="2.4"/><circle cx="16" cy="16" r="2.4" fill="#bc294d"/><circle cx="10" cy="22" r="2.4"/><circle cx="22" cy="22" r="2.4"/></g></svg></button></div>
+<p id="rankMsg" role="status"></p><button id="saveName">Continue</button>
+</form>
+</dialog>
 <style>
-#leaders .row{display:flex;align-items:center;justify-content:space-between}
-#leaders h2,#leaders p{margin:6px 0}
-#leaders table{color:var(--ink)}
-#ranks{margin:8px auto 1px}
 #connection{top:50%;left:50%;transform:translate(-50%,-50%);width:min(95%,360px)}
 #table.counting #who{font-size:clamp(15px,1.35vw,19px)}
 #table.counting footer button:not(#skipCount){display:none}
@@ -394,7 +428,7 @@ main{max-width:1190px}
 #company .watch .pose:not(.p0){opacity:0}
 #company .speaking .pose{animation:none;opacity:0}
 #company .speaking .pose.activePose{opacity:1}
-@media(max-height:600px){#ranks{font-size:11px;padding:2px 6px;margin-top:4px}}
+
 </style>
 <script>
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),tau=Math.PI*2;
@@ -641,16 +675,20 @@ async function request(op,puzzle,extra={}){
  playerName=data.name;
  return data
 }
+const shortTime=ms=>timeText(Math.round(ms/10)*10).slice(0,-1);
 function ribbon(){
  if(!onlineRanks||!run)return;
- $('ranks').textContent=run.pending?'Saving first solve…':run.data?.ms?'First solve '+timeText(run.data.ms)+' · #'+run.data.rank+' · View board':run.error||'First solve leaderboard'
+ const text=run.pending?'Saving…':run.data?.ms?shortTime(run.data.ms)+' · #'+run.data.rank:run.error||'';
+ $('rankText').textContent=text;
+ $('rankResult').hidden=!text;$('rankResult').classList.toggle('practice',text==='Practice only');
+ $('rankResult').title=run.data?.ms?'View leaderboard · '+timeText(run.data.ms):'View leaderboard'
 }
 function startRank(){
  $('connection').hidden=true;const entry=run={puzzle:level+1};stage.classList.remove('waiting');
  $('ranks').hidden=!onlineRanks;
  if(!onlineRanks)return;
  ribbon();
- const practice=()=>{try{localStorage.setItem('slicePractice'+entry.puzzle,'1')}catch{}entry.error='Practice only · View leaderboard';entry.wait=false;if(run===entry){stage.classList.remove('waiting');ribbon()}};
+ const practice=()=>{try{localStorage.setItem('slicePractice'+entry.puzzle,'1')}catch{}entry.error='Practice only';entry.wait=false;if(run===entry){stage.classList.remove('waiting');ribbon()}};
  try{if(localStorage.getItem('slicePractice'+entry.puzzle))return practice()}catch{return practice()}
  entry.wait=true;stage.classList.add('waiting');
  const failed=()=>{
@@ -673,49 +711,90 @@ function submitWin(){
  const payload={cuts:rankCuts.slice()};
  async function save(){
   try{entry.data=await request('solve',entry.puzzle,payload)}
-  catch{entry.error='Save unconfirmed · Check board'}
+  catch{entry.error='Check result'}
   entry.pending=false;
   if(run===entry&&!current()&&!busy){ribbon();queueNickname(entry)}
  }
  save()
 }
 function offerName(){
- if(!run?.data?.first||$('leaders').open||$('story').open||current()||busy)return;
+ if(!run?.data?.first||$('leaders').open||$('nickname').open||$('story').open||current()||busy)return;
  try{if(localStorage.getItem(askedKey))return;localStorage.setItem(askedKey,'1')}catch{return}
- openRanks(true)
+ openNick(run.data.name,true)
 }
+function medal(n){
+ const [metal,rim]=[['#ffd657','#d68823'],['#d9e3ed','#8799ac'],['#f5ac74','#ad5e3d']][n-1];
+ return '<svg viewBox="0 0 38 43" role="img" aria-label="Rank '+n+'"><g stroke="#51313a" stroke-linejoin="round" stroke-width="2.2"><path fill="#cb4860" d="M4 3L15 2L22 15L13 19Z"/><path fill="#e96475" d="M34 3L23 2L16 15L25 19Z"/><circle cx="19" cy="25" r="15" fill="'+metal+'"/><circle cx="19" cy="25" r="11.5" stroke="'+rim+'" fill="none"/><path d="M8 21Q10 15 16 14" stroke="#fffbea" stroke-linecap="round" fill="none"/></g><text x="19" y="31.5" text-anchor="middle" fill="#482938" font-family="Georgia" font-size="19" font-weight="bold">'+n+'</text></svg>'
+}
+const pencil='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15L16 3Q18 1 22 6L9 20L3 21Z M4 15L9 20 M14 5L19 10" fill="#ffda87" stroke="#482938" stroke-linejoin="round" stroke-width="2"/></svg>';
 $('rankLevel').innerHTML=levels.map(([n],i)=>'<option value="'+(i+1)+'">'+(i+1)+'. '+n+'</option>').join('');
+function addRank(item){
+ const tr=$('rankRows').insertRow(),place=tr.insertCell(),who=tr.insertCell(),time=tr.insertCell();
+ if(item.place>=1&&item.place<=3)place.innerHTML=medal(item.place);
+ else place.textContent=item.place?'#'+item.place:'—';
+ if(item.mine){
+  tr.className='mine';
+  const edit=document.createElement('button');edit.id='editNick';edit.title='Change nickname';
+  edit.textContent='You · '+item.nickname;edit.insertAdjacentHTML('beforeend',pencil);
+  edit.setAttribute('aria-label','Change nickname, currently '+item.nickname);
+  edit.onclick=()=>openNick(item.nickname,false);who.append(edit)
+ }else who.textContent=item.nickname;
+ time.textContent=item.ms?shortTime(item.ms):'—';
+ if(item.ms)time.title=timeText(item.ms)
+}
 async function readBoard(){
- const version=++rankVersion;
- $('personal').textContent='Loading times…';$('rankRows').replaceChildren();
+ const version=++rankVersion,puzzle=+$('rankLevel').value;
+ $('rankRows').replaceChildren();$('rankStatus').textContent='Loading…';$('scores').hidden=true;
  try{
-  const d=await request('board',+$('rankLevel').value);
+  const d=await request('board',puzzle);
   if(version!==rankVersion)return;
-  $('nick').placeholder=d.name;$('nickLabel').textContent='Playing as '+d.name+' · Change public name';
-  $('personal').textContent=d.ms?'Your first solve · #'+d.rank+' · '+timeText(d.ms):d.rows.length?'No ranked time for you yet.':'No solves yet. Be the first!';
-  if(run.puzzle===+$('rankLevel').value&&d.ms){run.data=d;ribbon()}
-  for(const item of d.rows){
-   const tr=$('rankRows').insertRow();if(item.mine)tr.className='mine';
-   for(const v of ['#'+item.place,item.nickname,timeText(item.ms)])tr.insertCell().textContent=v
-  }
- }catch{$('personal').textContent='Leaderboard unavailable. Close and reopen to retry.'}
+  $('rankStatus').textContent=d.rows.length?'':'No solves yet. Be the first!';
+  if(run.puzzle===puzzle&&d.ms){run.data={...run.data,ms:d.ms,rank:d.rank,name:d.name};ribbon()}
+  d.rows.forEach(addRank);
+  if(!d.rows.some(row=>row.mine))addRank({mine:true,place:d.rank,nickname:d.name,ms:d.ms});
+  $('scores').hidden=false;$('scores').scrollTop=0
+ }catch{if(version===rankVersion)$('rankStatus').textContent='Couldn’t load times. Try again.'}
 }
-function openRanks(first=false){
- if(busy||drag)return;
- $('rankTitle').textContent=first?'Pick a nickname':'First solves';
- $('rankIntro').textContent=first?'Your first solve is on the board! Enter a public nickname or tap Done to keep '+playerName+'. Avoid using your real name.':'The clock runs while you’re away. Replays keep your first time. Changing your name updates all your results.';
- $('rankLevel').value=level+1;$('nick').value='';$('nick').placeholder=playerName;$('rankMsg').textContent='';
- $('leaders').showModal();readBoard()
+function openRanks(){
+ if(busy||drag||$('leaders').open)return;
+ $('rankLevel').value=level+1;$('leaders').showModal();readBoard()
 }
-$('ranks').onclick=()=>openRanks();$('closeRank').onclick=()=>$('leaders').close();
+$('ranks').onclick=$('rankResult').onclick=openRanks;
+$('closeRank').onclick=()=>$('leaders').close();
 $('rankLevel').onchange=readBoard;
+let originalNick='';
+function openNick(name,first){
+ originalNick=name;$('nick').value=name;$('rankMsg').textContent='';
+ $('nickTitle').textContent=first?'What should we call you?':'Change nickname';
+ $('saveName').textContent=first?'Continue':'Save';
+ $('nickname').showModal()
+}
+$('closeNick').onclick=()=>$('nickname').close();
+$('rollName').onclick=()=>{
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ let suggestion;
+ do{suggestion=pick(['Sneaky','Hungry','Lucky','Clever','Tiny','Jolly','Greedy','Dizzy','Curious','Sleepy','Innocent','Suspicious'])+pick(['Rabbit','Pig','Monkey','Carrot','Banana','Berry','Broccoli','Cake','Crumb','Slice'])}while(suggestion===$('nick').value);
+ $('nick').value=suggestion;$('rankMsg').textContent='';
+ if(!reduced())$('rollName').firstElementChild.animate([{transform:'rotate(-35deg)'},{transform:'rotate(360deg)'}],{duration:280,easing:'ease-out'})
+};
+$('nickname').oncancel=e=>{if($('saveName').disabled)e.preventDefault()};
 $('nickForm').onsubmit=async e=>{
- e.preventDefault();const name=$('nick').value.trim();
- if(!name){$('leaders').close();return}
- if(!/^[\p{L}\p{N}_-]+( [\p{L}\p{N}_-]+)*$/u.test(name)||[...name].length<2){$('rankMsg').textContent='Use 2–20 letters, digits, spaces, underscores or hyphens.';return}
- const btn=e.target.querySelector('button');btn.disabled=true;
- try{await request('name',level+1,{name});$('nick').value='';$('rankMsg').textContent='Saved for all puzzles.';$('rankIntro').textContent='Your public nickname is '+playerName+'.';await readBoard()}
- catch(err){$('rankMsg').textContent=err.message}finally{btn.disabled=false}
+ e.preventDefault();
+ const name=$('nick').value.trim()||originalNick;
+ if(name!==originalNick&&(!/^[\p{L}\p{N}_-]+( [\p{L}\p{N}_-]+)*$/u.test(name)||[...name].length<2)){
+  $('rankMsg').textContent='Use 2–20 letters, digits, spaces, underscores or hyphens.';return
+ }
+ const inputs=[$('saveName'),$('rollName'),$('closeNick'),$('nick')];
+ inputs.forEach(b=>b.disabled=true);
+ try{
+  if(name!==originalNick){
+   const d=await request('name',level+1,{name});
+   if(run.data)run.data.name=d.name
+  }
+  try{localStorage.setItem(askedKey,'1')}catch{}
+  $('nickname').close();
+  if($('leaders').open&&name!==originalNick)await readBoard()
+ }catch(err){$('rankMsg').textContent=err.message}finally{inputs.forEach(b=>b.disabled=false)}
 };
 const scoreEl=$('score'),dust=document.createElement('div');
 dust.id='tallyFX';dust.setAttribute('aria-hidden','true');document.body.append(dust);
