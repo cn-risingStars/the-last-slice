@@ -327,7 +327,7 @@ main{max-width:1190px}
 <div class=line><small id=turn></small><strong id=who></strong></div>
 <div id=rule></div><div id=score-note></div>
 </article></div>
-<div class="board"><div class="cake-stage"><canvas width=1200 height=1200 aria-label="Drag a line across the cake to cut"></canvas><div id="connection" hidden><p>Couldn’t start the leaderboard clock.</p><p>Practice makes this puzzle unranked in this browser.</p><button id="retryRank">Retry</button><button id="practice">Play for fun</button></div></div></div>
+<div class="board"><div class="cake-stage"><canvas width=1200 height=1200 aria-label="Drag a line across the cake to cut"></canvas></div></div>
 <aside>
 <div id=meter><div><span id=scorelabel>Points left on the cake</span><strong id=score></strong></div><div><span>Your goal</span><strong id=goal></strong></div></div>
 <button hidden id=rankResult title="View leaderboard"><svg viewBox="0 0 36 36" aria-hidden="true" stroke="#482938" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="none" d="M10 8H3Q2 18 13 18M26 8H33Q34 18 23 18"/><path fill="#f3a83c" d="M16 20L15 27L10 28L9 32H27L26 28L21 27L20 20Z"/><path fill="#ffda59" d="M8 5Q17 4 28 5Q28 22 18 23Q8 22 8 5Z"/><path d="M12 9Q12 14 14 15" stroke="#fffbea" fill="none"/><path d="M15 27H21"/></svg><span id=rankText></span></button><div class=legend><i>Topping values</i><div id=keys></div></div>
@@ -339,11 +339,8 @@ main{max-width:1190px}
 <div id="chapter"><svg id="dining" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#542c35" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"></svg><div id="words" aria-live="polite"></div><svg id="pointer" aria-hidden="true"></svg><div id="lesson" hidden></div></div>
 <button id="skip">Skip intro</button><button id="prev">Back</button><button id="advance" autofocus>Continue</button>
 <div id="curtain" hidden aria-live="polite"></div></dialog>
-<style>#connection{position:absolute;background:var(--cream);border:2px solid var(--ink);border-radius:16px;padding:16px;text-align:center;max-width:95%;z-index:2}
-#connection button{font-size:12px;padding:6px 10px;margin:6px 2px}
-#connection p{font-size:13px;margin:4px}
+<style>
 .cake-stage{position:relative}
-.waiting canvas{visibility:hidden}.waiting:after{content:'Setting the table…';position:absolute}
 #ranks{padding:0;display:grid;place-items:center}
 #ranks[hidden],#rankResult[hidden]{display:none}
 #ranks svg{width:63%;height:68%}
@@ -421,7 +418,6 @@ nav{gap:0}
 </form>
 </dialog>
 <style>
-#connection{top:50%;left:50%;transform:translate(-50%,-50%);width:min(95%,360px)}
 #table.counting #who{font-size:clamp(15px,1.35vw,19px)}
 #table.counting footer button:not(#skipCount){display:none}
 #table.counting #skipCount{margin:auto;padding:7px 16px;font-size:14px}
@@ -649,9 +645,14 @@ const host='https://xlgnwhypmabafmoxmfuf.supabase.co';
 const publicKey='sb_publishable_Kd2Gn-DJz80lHUMlxqKUeA_LM4qLmZi';
 const sessionKey='lastSlice.rankSession.v1',askedKey='lastSlice.nicknameAsked';
 let run,rankCuts=[],counting=null,rankVersion=0,playerName='',ready=false;
-const stage=canvas.parentElement;
+const attempts=new Map();
 const timeText=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
-async function session(){
+let signingIn;
+function session(){
+ if(!signingIn)signingIn=getSession().finally(()=>{signingIn=null});
+ return signingIn
+}
+async function getSession(){
  async function get(){
   const old=JSON.parse(localStorage.getItem(sessionKey)||'null');
   if(old&&old.expires_at>Date.now()/1000+60)return old.access_token;
@@ -666,8 +667,9 @@ async function session(){
  }
  return navigator.locks?navigator.locks.request(sessionKey,get):get()
 }
-async function request(op,puzzle,extra={}){
+async function request(op,puzzle,extra={},onSend){
  const token=await session();
+ if(onSend)onSend();
  const r=await fetch(host+'/functions/v1/leaderboard',{method:'POST',headers:{apikey:publicKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op,puzzle,...extra}),keepalive:true,signal:AbortSignal.timeout(10000)});
  const data=await r.json();
  if(data.error&&typeof data.error==='string'&&r.ok)throw Error(data.error);
@@ -683,37 +685,49 @@ function ribbon(){
  $('rankResult').hidden=!text;$('rankResult').classList.toggle('practice',text==='Practice only');
  $('rankResult').title=run.data?.ms?'View leaderboard · '+timeText(run.data.ms):'View leaderboard'
 }
+// Retain the first visit and its request when switching cakes in this tab.
 function startRank(){
- $('connection').hidden=true;const entry=run={puzzle:level+1};stage.classList.remove('waiting');
+ const puzzle=level+1;
  $('ranks').hidden=!onlineRanks;
- if(!onlineRanks)return;
+ if(!onlineRanks){run={puzzle};return}
+ const cached=attempts.get(puzzle);
+ if(cached){run=cached;ribbon();return}
+ const entry=run={puzzle,shown:performance.now()};
+ attempts.set(puzzle,entry);
  ribbon();
- const practice=()=>{try{localStorage.setItem('slicePractice'+entry.puzzle,'1')}catch{}entry.error='Practice only';entry.wait=false;if(run===entry){stage.classList.remove('waiting');ribbon()}};
- try{if(localStorage.getItem('slicePractice'+entry.puzzle))return practice()}catch{return practice()}
- entry.wait=true;stage.classList.add('waiting');
- const failed=()=>{
-  if(run!==entry||!entry.wait)return;
-  entry.failed=true;$('connection').hidden=false;
-  $('retryRank').onclick=startRank;
-  $('practice').onclick=()=>{$('connection').hidden=true;practice()}
+ const practice=()=>{
+  entry.error='Practice only';
+  if(run===entry)ribbon()
  };
- let delayed=setTimeout(failed,8500);
- request('start',entry.puzzle).then(data=>{
-  if(!entry.wait||entry.failed)return;
-  clearTimeout(delayed);entry.data=data;entry.wait=false;
-  if(run===entry){stage.classList.remove('waiting');ribbon()}
- }).catch(()=>{clearTimeout(delayed);failed()})
+ try{if(localStorage.getItem('slicePractice'+puzzle))return practice()}catch{return practice()}
+ entry.start=request('start',puzzle,{},()=>{entry.sent=performance.now()}).then(data=>{
+  if(!entry.data?.ms)entry.data=data;
+  if(run===entry)ribbon()
+ }).catch(practice)
 }
 function submitWin(){
  const entry=run;
- if(!onlineRanks||!entry?.data||entry.data.ms||entry.pending||entry.submitted)return;
+ if(!onlineRanks||!entry?.start||entry.data?.ms||entry.submitted)return;
+ entry.localMs=Math.round(performance.now()-entry.shown);
  entry.pending=true;entry.submitted=true;
- const payload={cuts:rankCuts.slice()};
+ const cuts=rankCuts.slice();
  async function save(){
-  try{entry.data=await request('solve',entry.puzzle,payload)}
-  catch{entry.error='Check result'}
-  entry.pending=false;
-  if(run===entry&&!current()&&!busy){ribbon();queueNickname(entry)}
+  try{
+   await entry.start;
+   if(!entry.data||entry.data.ms)return;
+   // The existing server timestamps both requests. Allow for sign-in time
+   // before the start was sent, without ever delaying the next puzzle.
+   const remaining=entry.localMs-(performance.now()-entry.sent);
+   if(remaining>1)await new Promise(resolve=>setTimeout(resolve,remaining));
+   if(!entry.data.ms)entry.data=await request('solve',entry.puzzle,{cuts})
+  }catch{entry.error='Check result'}
+  finally{
+   entry.pending=false;
+   if(run===entry){
+    ribbon();
+    if(!current()&&!busy&&entry.data?.first)queueNickname(entry)
+   }
+  }
  }
  save()
 }
@@ -749,7 +763,12 @@ async function readBoard(){
   const d=await request('board',puzzle);
   if(version!==rankVersion)return;
   $('rankStatus').textContent=d.rows.length?'':'No solves yet. Be the first!';
-  if(run.puzzle===puzzle&&d.ms){run.data={...run.data,ms:d.ms,rank:d.rank,name:d.name};ribbon()}
+  if(d.ms){
+   const known=attempts.get(puzzle)||{puzzle};
+   known.data={...known.data,ms:d.ms,rank:d.rank,name:d.name};
+   attempts.set(puzzle,known);
+   if(run===known)ribbon()
+  }
   d.rows.forEach(addRank);
   if(!d.rows.some(row=>row.mine))addRank({mine:true,place:d.rank,nickname:d.name,ms:d.ms});
   $('scores').hidden=false;$('scores').scrollTop=0
@@ -789,7 +808,7 @@ $('nickForm').onsubmit=async e=>{
  try{
   if(name!==originalNick){
    const d=await request('name',level+1,{name});
-   if(run.data)run.data.name=d.name
+   for(const saved of attempts.values())if(saved.data)saved.data.name=d.name
   }
   try{localStorage.setItem(askedKey,'1')}catch{}
   $('nickname').close();
@@ -1198,7 +1217,7 @@ function pos(e){let r=canvas.getBoundingClientRect(),{center,zoom}=transform();r
 const surface=document.querySelector('.cake-stage');
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>requestAnimationFrame(fitCake)).observe(surface);
 window.addEventListener('resize',fitCake);
-surface.onpointerdown=e=>{if(e.target.closest('button'))return;if(counting)return finishCount();if(run?.wait||!current()||busy||drag||e.button)return;surface.setPointerCapture(e.pointerId);drag={id:e.pointerId,a:pos(e)};try{audio??=new AudioContext();audio.resume()}catch{}};
+surface.onpointerdown=e=>{if(e.target.closest('button'))return;if(counting)return finishCount();if(!current()||busy||drag||e.button)return;surface.setPointerCapture(e.pointerId);drag={id:e.pointerId,a:pos(e)};try{audio??=new AudioContext();audio.resume()}catch{}};
 surface.onpointermove=e=>{if(drag?.id!==e.pointerId)return;let b=pos(e);preview=Math.hypot(...b.map((v,i)=>v-drag.a[i]))>9?cut(state,drag.a,b,current()):null;
 draw()};
 surface.onpointerup=e=>{if(drag?.id!==e.pointerId)return;surface.onpointermove(e);if(preview)rankCuts.push([drag.a,pos(e)]);drag=null;if(!preview)return fresh();busy=true;for(let id of ['levels','undo','reset'])$(id).disabled=true;
@@ -1496,7 +1515,7 @@ try{seen=localStorage.getItem(seenKey)==='1'}catch{}
 
 function beginPlay(){stats.resume();if(!ready){ready=true;startRank()}}
 story.addEventListener('close',()=>{if(!story.open)beginPlay()});
-if(!seen){if(onlineRanks)stage.classList.add('waiting');openStory(false);}else beginPlay();
+if(!seen){openStory(false);if(onlineRanks)session().catch(()=>{})}else beginPlay();
 if(location.origin==='https://cn-risingstars.github.io' && !startTrial){
   const note=document.createElement('small');
   note.style.cssText='max-width:94vw;text-align:center;padding:8px 0 14px;font:500 12px system-ui';
